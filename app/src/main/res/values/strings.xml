@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">بريد المطور</string>
+    <string name="app_subtitle">قناة التواصل المباشر مع المطورين</string>
+    <string name="auth_headline">تواصل مباشر مع المطورين</string>
+    <string name="auth_description">سجّل الدخول بحساب Google لحفظ تذاكرك ومتابعة ردود المطورين عبر البريد الوسيط والذكاء الاصطناعي.</string>
+    <string name="sign_in_with_google">تسجيل الدخول عبر Google</string>
+    <string name="composer_title">رسالة جديدة للمطور</string>
+    <string name="composer_gmail_label">بريد Gmail الخاص بك</string>
+    <string name="composer_gmail_hint">example@gmail.com</string>
+    <string name="composer_message_label">نص الرسالة (إجباري)</string>
+    <string name="composer_message_hint">اشرح مشكلتك أو طلبك بالتفصيل للمطور...</string>
+    <string name="attach_image_button">إرفاق صورة</string>
+    <string name="attach_file_button">إرفاق ملف</string>
+    <string name="send_ticket_button">إرسال إلى المطور</string>
+    <string name="waiting_short_text">انتظر قليلاً</string>
+    <string name="waiting_years_text">انتظر سنوات</string>
+    <string name="notification_channel_name">ردود المطورين والتصعيد</string>
+    <string name="notification_channel_desc">إشعارات فورية عند استلام رد المطور أو تدخل الذكاء الاصطناعي</string>
+    <string name="notification_dev_reply_title">تم استلام رسالتك من المطور</string>
+    <string name="notification_ai_reply_title">تم الرد بواسطة الذكاء الاصطناعي</string>
+    <string name="permission_banner_text">فعّل صلاحية الإشعارات لتصلك ردود المطورين في الخلفية فور وصولها.</string>
+    <string name="permission_grant_button">تفعيل الإشعارات</string>
+    <string name="open_in_gmail">نسخة في تطبيق Gmail</string>
+    <string name="back_action">رجوع</string>
+    <string name="sign_out_action">تسجيل الخروج</string>
+</resources>
