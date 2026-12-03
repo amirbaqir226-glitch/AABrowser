@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Direct developer communication ticket sent via brand relay intermediary with escalation and AI takeover support.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "userGmail": { "type": "string", "description": "User Gmail address for receiving replies" },
+        "developerEmail": { "type": "string", "description": "Official developer email (iraqicoders723@gmail.com)" },
+        "brandRelayEmail": { "type": "string", "description": "Brand intermediary relay email tracking ticket status and reminders" },
+        "initialMessage": { "type": "string", "description": "Primary required message sent by the user" },
+        "attachmentImageName": { "type": "string", "description": "Optional attached gallery image display name" },
+        "attachmentImageUri": { "type": "string", "description": "Optional attached gallery image URI" },
+        "attachmentFileName": { "type": "string", "description": "Optional attached phone file display name" },
+        "attachmentFileUri": { "type": "string", "description": "Optional attached phone file URI" },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING_SHORT", "WAITING_YEARS", "DEVELOPER_REPLIED", "DEVELOPER_BLOCKED_AI_REPLIED"],
+          "description": "Current waiting, reply, or AI escalation status"
+        },
+        "simulatedDaysOffset": { "type": "integer", "description": "Simulated elapsed days offset for testing long delays" },
+        "reminderCount": { "type": "integer", "description": "Number of automated reminder alerts sent by brand email to developer" },
+        "developerBlocked": { "type": "boolean", "description": "Whether developer was blocked/bypassed for ignoring reminders" },
+        "replySource": {
+          "type": "string",
+          "enum": ["DEVELOPER", "AI_ASSISTANT"],
+          "description": "Who authored the resolved reply"
+        },
+        "replyText": { "type": "string", "description": "Reply body delivered in-app and copied to user Gmail" },
+        "gmailCopyDispatched": { "type": "boolean", "description": "Whether a copy of the reply was dispatched to user Gmail" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "userGmail",
+        "developerEmail",
+        "brandRelayEmail",
+        "initialMessage",
+        "status",
+        "simulatedDaysOffset",
+        "reminderCount",
+        "developerBlocked",
+        "gmailCopyDispatched",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TicketMessage": {
+      "title": "TicketMessage",
+      "description": "Individual conversation or brand relay timeline entry inside a support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Denormalized owner UID for flat rule evaluation" },
+        "ticketId": { "type": "string", "description": "Parent SupportTicket document ID" },
+        "senderRole": {
+          "type": "string",
+          "enum": ["USER", "BRAND_RELAY", "DEVELOPER", "AI_ASSISTANT", "SYSTEM"],
+          "description": "Sender role in the ticket thread"
+        },
+        "senderLabel": { "type": "string", "description": "Display identity or email of sender" },
+        "body": { "type": "string", "description": "Message text content" },
+        "attachmentImageName": { "type": "string", "description": "Optional attached gallery image name" },
+        "attachmentImageUri": { "type": "string", "description": "Optional attached gallery image URI" },
+        "attachmentFileName": { "type": "string", "description": "Optional attached file name" },
+        "attachmentFileUri": { "type": "string", "description": "Optional attached file URI" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "ticketId",
+        "senderRole",
+        "senderLabel",
+        "body",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "User-owned developer support tickets"
+    },
+    "/users/{userId}/tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TicketMessage" },
+      "description": "Conversation messages and intermediary relay alerts for a ticket"
+    }
+  }
+}

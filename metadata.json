@@ -1,0 +1,6 @@
+{
+  "name": "بريد المطور",
+  "description": "تطبيق داكن وعصري للتواصل المباشر مع المطورين مع متابعة بالبريد الوسيط وتدخل الذكاء الاصطناعي عند التأخر",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() >= 1 && data[key].size() <= maxLen);
+    }
+
+    function isValidTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userGmail is string && data.userGmail.size() >= 5 && data.userGmail.size() <= 160 &&
+             data.developerEmail is string && data.developerEmail.size() >= 5 && data.developerEmail.size() <= 160 &&
+             data.brandRelayEmail is string && data.brandRelayEmail.size() >= 5 && data.brandRelayEmail.size() <= 160 &&
+             data.initialMessage is string && data.initialMessage.size() >= 1 && data.initialMessage.size() <= 4000 &&
+             data.status in ['WAITING_SHORT', 'WAITING_YEARS', 'DEVELOPER_REPLIED', 'DEVELOPER_BLOCKED_AI_REPLIED'] &&
+             data.simulatedDaysOffset is int && data.simulatedDaysOffset >= 0 && data.simulatedDaysOffset <= 36500 &&
+             data.reminderCount is int && data.reminderCount >= 0 && data.reminderCount <= 1000 &&
+             data.developerBlocked is bool &&
+             data.gmailCopyDispatched is bool &&
+             isValidOptionalString(data, 'attachmentImageName', 200) &&
+             isValidOptionalString(data, 'attachmentImageUri', 1000) &&
+             isValidOptionalString(data, 'attachmentFileName', 200) &&
+             isValidOptionalString(data, 'attachmentFileUri', 1000) &&
+             (!('replySource' in data) || data.replySource in ['DEVELOPER', 'AI_ASSISTANT']) &&
+             isValidOptionalString(data, 'replyText', 8000) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTicketMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.ticketId is string && isValidId(data.ticketId) &&
+             data.senderRole in ['USER', 'BRAND_RELAY', 'DEVELOPER', 'AI_ASSISTANT', 'SYSTEM'] &&
+             data.senderLabel is string && data.senderLabel.size() >= 1 && data.senderLabel.size() <= 160 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 8000 &&
+             isValidOptionalString(data, 'attachmentImageName', 200) &&
+             isValidOptionalString(data, 'attachmentImageUri', 1000) &&
+             isValidOptionalString(data, 'attachmentFileName', 200) &&
+             isValidOptionalString(data, 'attachmentFileUri', 1000) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/tickets/{ticketId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ticketId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(ticketId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'WAITING_SHORT' &&
+                       incoming().developerBlocked == false &&
+                       !('replySource' in incoming()) &&
+                       !('replyText' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userGmail', 'developerEmail', 'brandRelayEmail',
+                         'initialMessage', 'status', 'simulatedDaysOffset',
+                         'reminderCount', 'developerBlocked', 'gmailCopyDispatched',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userGmail', 'developerEmail', 'brandRelayEmail',
+                         'initialMessage', 'attachmentImageName', 'attachmentImageUri',
+                         'attachmentFileName', 'attachmentFileUri', 'status',
+                         'simulatedDaysOffset', 'reminderCount', 'developerBlocked',
+                         'replySource', 'replyText', 'gmailCopyDispatched',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTicket(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(ticketId) &&
+                       isValidTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().userGmail == existing().userGmail &&
+                       incoming().developerEmail == existing().developerEmail &&
+                       incoming().brandRelayEmail == existing().brandRelayEmail &&
+                       incoming().initialMessage == existing().initialMessage &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Progress waiting days & brand intermediary reminders while still waiting
+                         (
+                           existing().status in ['WAITING_SHORT', 'WAITING_YEARS'] &&
+                           incoming().status in ['WAITING_SHORT', 'WAITING_YEARS'] &&
+                           incoming().developerBlocked == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'simulatedDaysOffset', 'reminderCount', 'updatedAt'])
+                         ) ||
+                         // Action 2: Developer responds before being blocked
+                         (
+                           existing().status in ['WAITING_SHORT', 'WAITING_YEARS'] &&
+                           existing().developerBlocked == false &&
+                           incoming().status == 'DEVELOPER_REPLIED' &&
+                           incoming().developerBlocked == false &&
+                           ('replySource' in incoming()) &&
+                           incoming().replySource == 'DEVELOPER' &&
+                           ('replyText' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'replySource', 'replyText', 'gmailCopyDispatched', 'updatedAt'])
+                         ) ||
+                         // Action 3: Escalation blocks developer and AI Assistant takes over
+                         (
+                           existing().status in ['WAITING_SHORT', 'WAITING_YEARS'] &&
+                           incoming().status == 'DEVELOPER_BLOCKED_AI_REPLIED' &&
+                           incoming().developerBlocked == true &&
+                           ('replySource' in incoming()) &&
+                           incoming().replySource == 'AI_ASSISTANT' &&
+                           ('replyText' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'simulatedDaysOffset', 'reminderCount', 'developerBlocked', 'replySource', 'replyText', 'gmailCopyDispatched', 'updatedAt'])
+                         ) ||
+                         // Action 4: Mark reply copy dispatched to user's Gmail after resolution
+                         (
+                           existing().status in ['DEVELOPER_REPLIED', 'DEVELOPER_BLOCKED_AI_REPLIED'] &&
+                           incoming().status == existing().status &&
+                           incoming().developerBlocked == existing().developerBlocked &&
+                           incoming().gmailCopyDispatched == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['gmailCopyDispatched', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(ticketId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId) && isValidId(ticketId);
+        allow get: if isOwner(userId) && isValidId(ticketId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ticketId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().ticketId == ticketId &&
+                         exists(/databases/$(database)/documents/users/$(userId)/tickets/$(ticketId)) &&
+                         incoming().keys().hasAll([
+                           'userId', 'ticketId', 'senderRole', 'senderLabel', 'body', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'ticketId', 'senderRole', 'senderLabel', 'body',
+                           'attachmentImageName', 'attachmentImageUri',
+                           'attachmentFileName', 'attachmentFileUri', 'createdAt'
+                         ]) &&
+                         isValidTicketMessage(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
